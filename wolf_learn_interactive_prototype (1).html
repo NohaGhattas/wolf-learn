@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wolf Learn — المدرس الذكي التفاعلي | نموذج تجريبي متكامل</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&family=Tajawal:wght@400;500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            navy: {
+              DEFAULT: '#1B4965',
+              dark: '#0F2A3C',
+              light: '#2A668A'
+            },
+            teal: {
+              DEFAULT: '#2C7A7B',
+              light: '#389899',
+              soft: '#E6FFFA'
+            }
+          },
+          fontFamily: {
+            sans: ['Cairo', 'Tajawal', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Cairo', 'Tajawal', sans-serif;
+      background-color: #0B1622;
+      color: #F8FAFC;
+      overflow-x: hidden;
+    }
+
+    /* حركة تنفس وحضور حي لصورة المدرس البشري الواقعي */
+    @keyframes humanPresence {
+      0%, 100% {
+        transform: scale(1.02) translateY(0px);
+      }
+      50% {
+        transform: scale(1.045) translateY(-4px);
+      }
+    }
+
+    @keyframes subtleHeadTilt {
+      0%, 100% { transform: rotate(0deg); }
+      35% { transform: rotate(0.45deg); }
+      70% { transform: rotate(-0.45deg); }
+    }
+
+    .human-portrait-motion {
+      animation: humanPresence 6s ease-in-out infinite, subtleHeadTilt 9s ease-in-out infinite;
+      transform-origin: center 35%;
+    }
+
+    /* موجات الصوت الحيوية أثناء كلام المدرس */
+    @keyframes waveBar {
+      0%, 100% { height: 6px; }
+      50% { height: 22px; }
+    }
+
+    .speaking-wave span {
+      display: inline-block;
+      width: 3.5px;
+      height: 6px;
+      background-color: #38BDF8;
+      border-radius: 9999px;
+      transition: height 0.15s ease;
+    }
+
+    .is-speaking .speaking-wave span:nth-child(1) { animation: waveBar 0.45s ease-in-out infinite 0.0s; }
+    .is-speaking .speaking-wave span:nth-child(2) { animation: waveBar 0.45s ease-in-out infinite 0.12s; }
+    .is-speaking .speaking-wave span:nth-child(3) { animation: waveBar 0.45s ease-in-out infinite 0.24s; }
+    .is-speaking .speaking-wave span:nth-child(4) { animation: waveBar 0.45s ease-in-out infinite 0.1s; }
+    .is-speaking .speaking-wave span:nth-child(5) { animation: waveBar 0.45s ease-in-out infinite 0.3s; }
+
+    /* توهج إطار المدرس عند التحدث */
+    .is-speaking .portrait-glow {
+      box-shadow: 0 0 35px rgba(56, 189, 248, 0.35), inset 0 0 25px rgba(44, 122, 123, 0.25);
+      border-color: rgba(56, 189, 248, 0.7);
+    }
+
+    /* انتقال سلس بين وضع ملء الشاشة (Full-Screen Cinema) ووضع الجانب (Side-Dock) */
+    #teacher-stage-card {
+      transition: all 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.6);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-950 text-slate-100">
+
+  <!-- الشريط العلوي المدمج الشفاف -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-white/10 sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- الشعار والحالة -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-teal to-navy flex items-center justify-center font-black text-lg text-white shadow border border-white/20">
+          W
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-base sm:text-lg tracking-tight text-white">Wolf Learn</span>
+            <span class="text-[10px] sm:text-xs bg-amber-500/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full font-bold">
+              Prototype تفاعلي
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">مدرسك الحقيقي بالعربية — ملء الشاشة في الحوار، وعلى الجنب وقت المسائل</p>
+        </div>
+      </div>
+
+      <!-- أدوات التحكم السريعة -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <!-- اختيار المدرس البشري -->
+        <div class="bg-slate-800/90 p-1 rounded-xl flex items-center border border-white/10">
+          <button id="btn-persona-tarek" onclick="setPersona('tarek')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition bg-teal text-white shadow">
+            أ. طارق
+          </button>
+          <button id="btn-persona-salma" onclick="setPersona('salma')" class="px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white">
+            أ. سلمى
+          </button>
+        </div>
+
+        <!-- تبديل يدوي بين ملء الشاشة ووضع المسائل الجانبي -->
+        <button id="btn-layout-toggle" onclick="toggleLayoutMode()" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-sky-300 border border-sky-400/30 transition flex items-center gap-1.5" title="تبديل موضع المدرس يدويًا">
+          <span id="layout-toggle-icon">◫</span>
+          <span id="layout-toggle-label" class="hidden md:inline">ضعه على الجنب</span>
+        </button>
+
+        <!-- الصوت -->
+        <button id="btn-voice-toggle" onclick="toggleVoice()" class="px-2.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold border border-white/10 transition flex items-center gap-1">
+          <span id="voice-icon">🔊</span>
+          <span id="voice-label" class="hidden sm:inline">الصوت</span>
+        </button>
+
+        <!-- ذاكرة التعلم -->
+        <button onclick="openMemoryModal()" class="px-3 py-1.5 rounded-xl bg-teal hover:bg-teal-light text-white text-xs font-extrabold flex items-center gap-1.5 shadow transition">
+          <span>🧠</span>
+          <span class="hidden sm:inline">الذاكرة والتقرير</span>
+          <span id="memory-badge" class="bg-white text-navy text-[11px] font-black px-1.5 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- شريط المسارات وخطوات الجلسة -->
+    <div class="bg-slate-900/70 border-t border-white/5 px-3 sm:px-5 py-2">
+      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <!-- اختيار الوضع: مباشر أو PDF -->
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button id="mode-direct-btn" onclick="switchMode('direct')" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-navy text-white border border-sky-400/30">
+            🎯 شرح وتدريب مباشر
+          </button>
+          <button id="mode-pdf-btn" onclick="switchMode('pdf')" class="px-3 py-1 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">
+            📄 اشرح من PDF
+          </button>
+
+          <select id="track-selector" onchange="selectTrack(this.value)" class="text-xs font-bold bg-slate-800 border border-white/15 text-slate-100 rounded-lg px-2.5 py-1 focus:outline-none focus:ring-1 focus:ring-teal">
+            <option value="python">💻 برمجة: بايثون (المتغيرات والشروط)</option>
+            <option value="algebra">⚖️ رياضيات: المعادلات الجبرية</option>
+            <option value="calculus">📈 رياضيات متقدمة: التفاضل</option>
+          </select>
+
+          <label id="pdf-upload-label" class="hidden cursor-pointer px-2.5 py-1 rounded-lg bg-teal/20 hover:bg-teal/30 text-teal-soft border border-teal/40 text-xs font-bold flex items-center gap-1">
+            <span>📤 ارفع PDF</span>
+            <input type="file" id="pdf-file-input" accept=".pdf,.txt" class="hidden" onchange="handleFileUpload(event)" />
+          </label>
+        </div>
+
+        <!-- مؤشر الخطوات الست -->
+        <div class="flex items-center gap-1 text-[11px] overflow-x-auto">
+          <span id="step-pill-1" class="px-2 py-0.5 rounded-md font-bold bg-teal text-white">1. ترحيب</span>
+          <span class="text-slate-600">←</span>
+          <span id="step-pill-2" class="px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400">2. تشخيص</span>
+          <span class="text-slate-600">←</span>
+          <span id="step-pill-3" class="px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400">3. شرح</span>
+          <span class="text-slate-600">←</span>
+          <span id="step-pill-4" class="px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400">4. مسائل (على الجنب)</span>
+          <span class="text-slate-600">←</span>
+          <span id="step-pill-5" class="px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400">5. تحدي مضاد</span>
+          <span class="text-slate-600">←</span>
+          <span id="step-pill-6" class="px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400">6. علّم الروبوت</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- حاوية المسرح الرئيسية: تتكيف ديناميكيًا بين ملء الشاشة (Cinema Mode) والانقسام الجانبي (Side-Dock Mode) -->
+  <main id="main-stage-wrapper" class="flex-1 relative flex flex-col lg:flex-row max-w-7xl w-full mx-auto p-3 sm:p-4 gap-4">
+
+    <!-- ===================================================================== -->
+    <!-- بطاقة المدرس البشري الواقعي (Full-Screen في الحوار <-> Side Dock في المسائل) -->
+    <!-- ===================================================================== -->
+    <section id="teacher-stage-card" class="relative w-full min-h-[calc(100vh-135px)] rounded-3xl overflow-hidden shadow-2xl border border-white/15 portrait-glow flex flex-col justify-between bg-slate-900">
+
+      <!-- صورة المدرس البشري الواقعي بملء الإطار مع حركة تنفس وحضور حي -->
+      <div class="absolute inset-0 overflow-hidden bg-slate-900">
+        <img
+          id="human-teacher-img"
+          src="https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1400&q=85"
+          onerror="this.onerror=null; this.src='https://placehold.co/1200x800/1B4965/FFFFFF?text=%D8%A3.+%D8%B7%D8%A7%D8%B1%D9%82+-+%D8%A7%D9%84%D9%85%D8%AF%D8%B1%D8%B3+%D8%A7%D9%84%D8%AA%D9%81%D8%A7%D8%B9%D9%84%D9%8A';"
+          alt="المدرس التفاعلي"
+          class="w-full h-full object-cover object-top human-portrait-motion"
+        />
+        <!-- تدرج سينمائي لوضوح النصوص العائمة -->
+        <div class="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-slate-950/30"></div>
+      </div>
+
+      <!-- شريط معلومات المدرس العلوي داخل الإطار -->
+      <div class="relative z-10 p-4 sm:p-5 flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2.5 bg-slate-950/65 backdrop-blur-md border border-white/15 px-3.5 py-1.5 rounded-2xl">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+          <span id="teacher-badge-name" class="text-xs sm:text-sm font-extrabold text-white">أ. طارق — جلسة مباشرة</span>
+          <div class="speaking-wave flex items-center gap-0.5 h-5 mr-1" title="مؤشر الصوت">
+            <span></span><span></span><span></span><span></span><span></span>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <span id="layout-status-pill" class="text-[11px] font-bold bg-navy/85 backdrop-blur-md text-sky-200 border border-sky-400/30 px-3 py-1 rounded-full">
+            وضع الحوار الكامل (ملء الشاشة)
+          </span>
+          <button onclick="replayTutorSpeech()" class="bg-slate-950/65 hover:bg-slate-900 backdrop-blur-md text-white border border-white/15 px-3 py-1 rounded-full text-xs font-bold transition">
+            🔁 أعد الصوت
+          </button>
+        </div>
+      </div>
+
+      <!-- المنطقة الوسطى/السفلية: كلام المدرس الحي + عناصر التفاعل في وضع ملء الشاشة -->
+      <div class="relative z-10 p-4 sm:p-6 mt-auto space-y-4">
+
+        <!-- شريط الترجمة والحوار الحي للمدرس (Glassmorphic Caption Box) -->
+        <div class="max-w-3xl mx-auto bg-slate-950/75 backdrop-blur-xl border border-white/15 rounded-2xl p-4 sm:p-5 shadow-2xl">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="teacher-style-tag" class="text-[11px] font-bold text-teal-soft bg-teal/25 border border-teal/40 px-2.5 py-0.5 rounded-full">
+              أسلوب الشرح: تفاعلي شخصي
+            </span>
+            <span id="speaking-text-indicator" class="text-[11px] font-bold text-sky-300 hidden">● يتحدث إليك الآن...</span>
+          </div>
+          <p id="tutor-live-caption" class="text-sm sm:text-lg font-bold text-white leading-relaxed">
+            أهلاً بيك! أنا أستاذ طارق، وهكون معاك خطوة بخطوة كأني قاعد قدامك. قولي اسمك وإيه أكتر حاجة بتحبها عشان أضربلك بيها أمثلة؟
+          </p>
+        </div>
+
+        <!-- عناصر التفاعل المدمجة داخل ملء الشاشة (تظهر في المراحل 1، 2، 3، 6 وتختفي عندما ينتقل المدرس للجنب) -->
+        <div id="fullscreen-interactive-dock" class="max-w-3xl mx-auto">
+
+          <!-- المرحلة 1: الترحيب والتعارف -->
+          <div id="fs-step-1" class="bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-4 space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">اسمك أو لقبك:</label>
+                <input id="learner-name-input" type="text" placeholder="مثال: سارة / أحمد..." class="w-full rounded-xl bg-slate-800/90 border border-white/15 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-teal" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-300 mb-1">هوايتك المفضلة للأمثلة:</label>
+                <select id="learner-interest-select" class="w-full rounded-xl bg-slate-800/90 border border-white/15 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-teal">
+                  <option value="الألعاب الإلكترونية">🎮 الألعاب الإلكترونية</option>
+                  <option value="التجارة والمشاريع">💼 التجارة والمشاريع</option>
+                  <option value="الرياضة وكرة القدم">⚽ الرياضة وكرة القدم</option>
+                  <option value="التصميم والفنون">🎨 التصميم والفنون</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-300 mb-1.5">إحساسك إيه تجاه المادة دي دلوقتي؟</label>
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" onclick="selectComfort('مرتاح ومتحمس', this)" class="comfort-pill py-2 px-2 rounded-xl border-2 border-teal bg-teal/25 text-white text-xs font-bold transition">
+                  😊 مرتاح ومتحمس
+                </button>
+                <button type="button" onclick="selectComfort('قلقان شوية', this)" class="comfort-pill py-2 px-2 rounded-xl border border-white/15 bg-slate-800/80 text-slate-300 text-xs font-bold transition">
+                  😟 قلقان شوية
+                </button>
+                <button type="button" onclick="selectComfort('حاسس إنها صعبة', this)" class="comfort-pill py-2 px-2 rounded-xl border border-white/15 bg-slate-800/80 text-slate-300 text-xs font-bold transition">
+                  🥱 حاسس إنها صعبة
+                </button>
+              </div>
+            </div>
+
+            <!-- معاينة ملف PDF إذا كان في وضع PDF -->
+            <div id="fs-pdf-box" class="hidden bg-slate-800/90 border border-teal/40 rounded-xl p-3 text-xs space-y-1">
+              <div class="flex items-center justify-between text-teal-soft font-bold">
+                <span>📑 الملف الجاهز للشرح: <span id="pdf-filename-label">مقدمة في تعلم الآلة.pdf</span></span>
+                <button onclick="loadSamplePdf()" class="underline text-[11px]">استعادة المحاضرة الجاهزة</button>
+              </div>
+              <p id="pdf-snippet-preview" class="text-slate-300 line-clamp-2">
+                يعتمد التعلم الخاضع للإشراف (Supervised Learning) على بيانات موسومة تحتوي على المدخلات والمخرجات الصحيحة معًا، مثل تصنيف البريد الإلكتروني أو التنبؤ بالأسعار.
+              </p>
+            </div>
+
+            <div class="flex justify-end pt-1">
+              <button onclick="goToStep2Diagnostic()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-teal hover:bg-teal-light text-white font-extrabold text-xs sm:text-sm shadow-lg transition">
+                كمّل مع المدرس ←
+              </button>
+            </div>
+          </div>
+
+          <!-- المرحلة 2: التشخيص السريع قبل الشرح (ملء الشاشة) -->
+          <div id="fs-step-2" class="hidden bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-amber-300">🔍 سؤال تشخيصي سريع (بدون درجات — لتحديد أسلوب الشرح)</span>
+            </div>
+            <p id="diag-question-text" class="text-xs sm:text-sm font-bold text-white"></p>
+            <div id="diag-options-box" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+          </div>
+
+          <!-- المرحلة 3: الشرح التفاعلي بملء الشاشة قبل الانتقال للمسائل -->
+          <div id="fs-step-3" class="hidden bg-slate-900/85 backdrop-blur-xl border border-white/15 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-sky-300">💡 ملخص القاعدة الأساسية</span>
+              <span class="text-[11px] text-slate-400">بعدها هنتنقل للمسائل والمدرس هييجي على الجنب</span>
+            </div>
+            <div id="fs-explanation-card" class="bg-slate-800/90 border border-white/10 rounded-xl p-3 text-xs sm:text-sm text-slate-100 leading-relaxed"></div>
+            <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
+              <button onclick="switchExplanationStylePreview()" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-amber-300 border border-amber-400/30 transition">
+                🔄 اشرحلي بأسلوب تاني
+              </button>
+              <button onclick="goToStep4Exercises()" class="px-6 py-2.5 rounded-xl bg-gradient-to-l from-teal to-navy hover:opacity-95 text-white font-extrabold text-xs sm:text-sm shadow-lg transition">
+                يلا نحل مسائل وتدريبات (المدرس ييجي على الجنب) ←
+              </button>
+            </div>
+          </div>
+
+          <!-- المرحلة 6: جولة «علّم الروبوت» (المدرس يعود لملء الشاشة كطالب فضولي) -->
+          <div id="fs-step-6" class="hidden bg-slate-900/90 backdrop-blur-xl border border-teal/40 rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <span class="text-xs font-extrabold text-teal-soft">🤖 انقلاب الأدوار — جولة «علّم الروبوت» (Feynman Engine)</span>
+              <button onclick="fillSampleTeachBack()" class="text-[11px] text-amber-300 hover:underline font-bold">
+                ✨ املأ شرحًا نموذجيًا للتجربة
+              </button>
+            </div>
+            <textarea id="teachback-input" rows="3" placeholder="اكتب شرحك هنا كأنك بتفهم طالب مبتدئ: اذكر السبب أو الشرط + مثال بسيط..." class="w-full rounded-xl bg-slate-800/95 border border-white/20 p-3 text-xs sm:text-sm text-white focus:outline-none focus:ring-2 focus:ring-teal"></textarea>
+            <div id="teachback-feedback-box" class="hidden rounded-xl p-3 bg-emerald-950/80 border border-emerald-400/40 text-xs text-emerald-100 space-y-1.5"></div>
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <button onclick="resetFullSession()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">
+                🔄 جلسة جديدة
+              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="evaluateTeachBack()" class="px-5 py-2 rounded-xl bg-teal hover:bg-teal-light text-white text-xs sm:text-sm font-extrabold shadow">
+                  قيّم شرحي للروبوت
+                </button>
+                <button id="btn-show-final-report" onclick="openMemoryModal()" class="hidden px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-extrabold shadow">
+                  تقرير الإتقان النهائي 📊
+                </button>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- لوحة السبورة والمسائل والتدريبات (تظهر في المراحل 4 و 5 عندما يقف المدرس على الجنب) -->
+    <!-- ===================================================================== -->
+    <section id="workspace-exercises-panel" class="hidden lg:w-8/12 bg-slate-900 border border-white/15 rounded-3xl p-4 sm:p-6 shadow-2xl flex-col justify-between space-y-4">
+
+      <!-- رأس السبورة والمسائل -->
+      <div class="flex items-center justify-between border-b border-white/10 pb-3 flex-wrap gap-2">
+        <div>
+          <span id="ws-badge" class="text-xs font-bold text-teal-soft">مساحة التدريب التفاعلي</span>
+          <h2 id="ws-title" class="text-base sm:text-xl font-extrabold text-white mt-0.5">التطبيق العملي وحل المسائل</h2>
+        </div>
+        <button onclick="simulateMistakeDemo()" class="px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-400/40 text-xs font-bold transition">
+          ⚡ جرّب إجابة خاطئة (لرؤية تغيير الأسلوب)
+        </button>
+      </div>
+
+      <!-- السبورة الذكية المدمجة -->
+      <div class="bg-navy-dark/90 border-2 border-slate-700 rounded-2xl p-4 space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-extrabold text-sky-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> السبورة التفاعلية
+          </span>
+          <span id="ws-board-style-label" class="text-[11px] bg-white/10 px-2.5 py-0.5 rounded-full text-amber-300 font-bold">
+            القاعدة الأساسية
+          </span>
+        </div>
+        <div id="ws-board-content" class="text-xs sm:text-sm text-slate-100 leading-relaxed pt-1"></div>
+      </div>
+
+      <!-- منطقة المسألة أو محرر الكود (المرحلة 4) -->
+      <div id="ws-step-4-box" class="space-y-3">
+        <div class="bg-slate-800/80 border border-white/10 rounded-2xl p-4 space-y-3">
+          <p id="ws-question-text" class="text-sm sm:text-base font-bold text-white leading-relaxed"></p>
+
+          <!-- محرر بايثون تفاعلي في حالة مسار البرمجة -->
+          <div id="ws-code-box" class="hidden space-y-2">
+            <div class="flex items-center justify-between bg-slate-950 px-3 py-1.5 rounded-t-xl border border-white/10 text-xs">
+              <span class="text-slate-300 font-bold">محرر بايثون التفاعلي (Pyodide Sandbox)</span>
+              <button onclick="runSimulatedPython()" class="px-2.5 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">
+                ▶ تشغيل الكود
+              </button>
+            </div>
+            <textarea id="ws-python-editor" rows="3" dir="ltr" class="w-full font-mono text-xs sm:text-sm bg-slate-950 text-emerald-300 p-3 rounded-b-xl border border-t-0 border-white/10 focus:outline-none"></textarea>
+            <div id="ws-code-output" class="hidden bg-black/70 text-amber-300 font-mono text-xs p-2.5 rounded-xl border border-white/10" dir="ltr"></div>
+          </div>
+
+          <!-- خيارات الإجابة -->
+          <div id="ws-options-container" class="space-y-2"></div>
+        </div>
+
+        <!-- قياس الثقة قبل التأكيد -->
+        <div class="bg-slate-800/60 border border-white/10 rounded-xl p-3 flex items-center justify-between flex-wrap gap-2">
+          <span class="text-xs font-extrabold text-slate-200">قبل ما تأكد إجابتك.. درجة ثقتك قد إيه؟</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="ws-conf-sure" onclick="setConfidence('sure')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-teal text-white shadow">
+              💪 واثق من إجابتي
+            </button>
+            <button type="button" id="ws-conf-guess" onclick="setConfidence('guess')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-700 text-slate-300 hover:bg-slate-600">
+              🎲 بأخمّن
+            </button>
+          </div>
+        </div>
+
+        <!-- تغذية راجعة وتشخيص الخطأ -->
+        <div id="ws-feedback-box" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm leading-relaxed"></div>
+
+        <!-- أزرار التحكم -->
+        <div class="flex items-center justify-between gap-2 pt-1 flex-wrap">
+          <button onclick="askHintInWorkspace()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-slate-200">
+            💡 اطلب تلميحًا (بدون حل)
+          </button>
+          <div class="flex items-center gap-2">
+            <button id="ws-submit-btn" onclick="submitWorkspaceAnswer()" class="px-6 py-2.5 rounded-xl bg-teal hover:bg-teal-light text-white text-xs sm:text-sm font-extrabold shadow">
+              تحقق من الإجابة
+            </button>
+            <button id="ws-to-edge-btn" onclick="goToStep5EdgeCase()" class="hidden px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-extrabold shadow">
+              انتقل للتحدي المضاد ←
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- منطقة محاكي التحدي المضاد (المرحلة 5) -->
+      <div id="ws-step-5-box" class="hidden space-y-3">
+        <div class="bg-amber-500/10 border border-amber-400/30 rounded-2xl p-4 space-y-3">
+          <span class="text-xs font-extrabold text-amber-300">🧪 تحدي الحالات الحدّية (Edge-Case Challenge)</span>
+          <p id="ws-edge-question" class="text-sm sm:text-base font-bold text-white leading-relaxed"></p>
+          <div id="ws-edge-options" class="space-y-2"></div>
+        </div>
+
+        <div id="ws-edge-feedback" class="hidden rounded-xl p-3.5 border text-xs sm:text-sm leading-relaxed"></div>
+
+        <div class="flex justify-end gap-2">
+          <button id="ws-edge-submit-btn" onclick="submitEdgeWorkspace()" class="px-6 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 text-xs sm:text-sm font-extrabold shadow">
+            اختبر توقعي
+          </button>
+          <button id="ws-to-teachback-btn" onclick="goToStep6TeachBack()" class="hidden px-6 py-2.5 rounded-xl bg-teal hover:bg-teal-light text-white text-xs sm:text-sm font-extrabold shadow">
+            رجّع المدرس ملء الشاشة لـ «علّم الروبوت» 🤖 ←
+          </button>
+        </div>
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- نافذة ذاكرة التعلم ومعايرة الثقة -->
+  <div id="memory-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-white/15 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 space-y-5 text-slate-100 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-white/10 pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">🧠 ذاكرة التعلم ومعايرة الثقة</h3>
+          <p class="text-xs text-slate-400">تشخيص الفجوات المفاهيمية وتطابق الثقة مع الإتقان الفعلي</p>
+        </div>
+        <button onclick="closeMemoryModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white font-bold">✕</button>
+      </div>
+
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="bg-slate-800/90 p-3 rounded-2xl border border-white/10">
+          <div class="text-xs text-slate-400">نسبة الإتقان</div>
+          <div id="stat-mastery" class="text-xl font-black text-teal-soft mt-1">20%</div>
+        </div>
+        <div class="bg-slate-800/90 p-3 rounded-2xl border border-white/10">
+          <div class="text-xs text-slate-400">معايرة الثقة</div>
+          <div id="stat-calibration" class="text-xs sm:text-sm font-extrabold text-sky-300 mt-2">قيد القياس</div>
+        </div>
+        <div class="bg-slate-800/90 p-3 rounded-2xl border border-white/10">
+          <div class="text-xs text-slate-400">الأسلوب الأنجح</div>
+          <div id="stat-best-style" class="text-xs sm:text-sm font-extrabold text-amber-300 mt-2">حوار تفاعلي</div>
+        </div>
+      </div>
+
+      <div>
+        <h4 class="text-xs font-extrabold text-slate-300 mb-2">📌 سجل الأخطاء والتشخيصات للمراجعة المتباعدة:</h4>
+        <div id="memory-items-list" class="space-y-2 text-xs"></div>
+      </div>
+
+      <div class="flex justify-end pt-2 border-t border-white/10">
+        <button onclick="closeMemoryModal()" class="px-5 py-2 rounded-xl bg-teal text-white text-xs font-extrabold">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- تذييل الشفافية للمسابقة -->
+  <footer class="bg-slate-950 border-t border-white/10 py-2.5 px-4 text-center text-[11px] text-slate-400">
+    نموذج أولي تفاعلي (Prototype) لعرض تجربة Wolf Learn — الشخصيات والصوت والتدريبات تعمل للمحاكاة الحية، وفي النسخة الإنتاجية تُربط بنموذج لغوي حي ومزامنة فيديو تفاعلية.
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 7. التحقق من الإجابات، تغيير الأسلوب، التحدي المضاد، و«علّم الروبوت»
+    // =========================================================================
+    function submitWorkspaceAnswer() {
+      const lesson = LESSONS_DATA[state.track];
+      const fb = document.getElementById('ws-feedback-box');
+
+      if (!state.selectedOptionId) {
+        fb.className = 'rounded-xl p-3.5 border border-amber-400/40 bg-amber-950/70 text-amber-200 text-xs sm:text-sm';
+        fb.textContent = 'من فضلك اختر إجابة أولًا قبل التحقق.';
+        fb.classList.remove('hidden');
+        return;
+      }
+
+      const currentOptions = state.inFollowUp ? lesson.followUpOptions : lesson.options;
+      const chosen = currentOptions.find(opt => opt.id === state.selectedOptionId);
+
+      if (chosen && chosen.correct) {
+        state.masteryScore = 70;
+        state.calibrationNote = state.confidence === 'guess' ? 'صواب بتخمين (تُراجع)' : 'ثقة متطابقة مع الإتقان';
+        updateMemoryUI();
+
+        const praisePrefix = state.learnerName ? `ممتاز يا ${state.learnerName}!` : 'ممتاز، خطوة حلوة جدًا!';
+        fb.className = 'rounded-xl p-3.5 border border-emerald-400/40 bg-emerald-950/70 text-emerald-200 text-xs sm:text-sm';
+        fb.innerHTML = `<strong>✅ ${praisePrefix}</strong> إجابة صحيحة. ${state.confidence === 'guess' ? 'سجلناها للمراجعة السريعة لأنك كنت بتخمن.' : 'وثقتك في محلها!'}`;
+        fb.classList.remove('hidden');
+
+        document.getElementById('ws-submit-btn').classList.add('hidden');
+        document.getElementById('ws-to-edge-btn').classList.remove('hidden');
+        speakText('ممتاز، إجابة دقيقة مية في المية. يلا ندخل على التحدي المضاد.');
+      } else {
+        // تشخيص الخطأ + تبديل أسلوب الشرح على السبورة + سؤال متابعة مشابه
+// ... existing code ... -->
+      box.className = 'rounded-xl p-3.5 bg-emerald-950/85 border border-emerald-400/50 text-xs sm:text-sm text-emerald-100 space-y-1';
+      box.innerHTML = `
+        <div class="font-extrabold text-emerald-300">🤖 تقييم الروبوت لشرحك: ممتاز (${score}% إتقان)</div>
+        <p>${hasRule ? '✅ ذكرت القاعدة والسبب بوضوح.' : '⚠️ حاول توضيح السبب أكثر.'} | ${hasExample ? '✅ دعمت شرحك بمثال عملي.' : '⚠️ أضف مثالًا لتقوية الشرح.'}</p>
+      `;
+      box.classList.remove('hidden');
+      document.getElementById('btn-show-final-report').classList.remove('hidden');
+
+      const closingPraise = state.learnerName ? `رائع يا ${state.learnerName}!` : 'رائع جدًا!';
+      speakText(`${closingPraise} شرحك واضح ومنظم وحققت نسبة إتقان ${score} في المية.`);
+    }
+
+    // =========================================================================
+    // 8. ذاكرة التعلم والتقرير
+// ... existing code ... -->
