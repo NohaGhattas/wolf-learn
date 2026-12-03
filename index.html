@@ -517,51 +517,524 @@
   </footer>
 
   <script>
-    // =========================================================================
-    // 7. التحقق من الإجابات، تغيير الأسلوب، التحدي المضاد، و«علّم الروبوت»
-    // =========================================================================
-    function submitWorkspaceAnswer() {
-      const lesson = LESSONS_DATA[state.track];
-      const fb = document.getElementById('ws-feedback-box');
-
-      if (!state.selectedOptionId) {
-        fb.className = 'rounded-xl p-3.5 border border-amber-400/40 bg-amber-950/70 text-amber-200 text-xs sm:text-sm';
-        fb.textContent = 'من فضلك اختر إجابة أولًا قبل التحقق.';
-        fb.classList.remove('hidden');
-        return;
-      }
-
-      const currentOptions = state.inFollowUp ? lesson.followUpOptions : lesson.options;
-      const chosen = currentOptions.find(opt => opt.id === state.selectedOptionId);
-
-      if (chosen && chosen.correct) {
-        state.masteryScore = 70;
-        state.calibrationNote = state.confidence === 'guess' ? 'صواب بتخمين (تُراجع)' : 'ثقة متطابقة مع الإتقان';
-        updateMemoryUI();
-
-        const praisePrefix = state.learnerName ? `ممتاز يا ${state.learnerName}!` : 'ممتاز، خطوة حلوة جدًا!';
-        fb.className = 'rounded-xl p-3.5 border border-emerald-400/40 bg-emerald-950/70 text-emerald-200 text-xs sm:text-sm';
-        fb.innerHTML = `<strong>✅ ${praisePrefix}</strong> إجابة صحيحة. ${state.confidence === 'guess' ? 'سجلناها للمراجعة السريعة لأنك كنت بتخمن.' : 'وثقتك في محلها!'}`;
-        fb.classList.remove('hidden');
-
-        document.getElementById('ws-submit-btn').classList.add('hidden');
-        document.getElementById('ws-to-edge-btn').classList.remove('hidden');
-        speakText('ممتاز، إجابة دقيقة مية في المية. يلا ندخل على التحدي المضاد.');
-      } else {
-        // تشخيص الخطأ + تبديل أسلوب الشرح على السبورة + سؤال متابعة مشابه
-// ... existing code ... -->
-      box.className = 'rounded-xl p-3.5 bg-emerald-950/85 border border-emerald-400/50 text-xs sm:text-sm text-emerald-100 space-y-1';
-      box.innerHTML = `
-        <div class="font-extrabold text-emerald-300">🤖 تقييم الروبوت لشرحك: ممتاز (${score}% إتقان)</div>
-        <p>${hasRule ? '✅ ذكرت القاعدة والسبب بوضوح.' : '⚠️ حاول توضيح السبب أكثر.'} | ${hasExample ? '✅ دعمت شرحك بمثال عملي.' : '⚠️ أضف مثالًا لتقوية الشرح.'}</p>
-      `;
-      box.classList.remove('hidden');
-      document.getElementById('btn-show-final-report').classList.remove('hidden');
-
-      const closingPraise = state.learnerName ? `رائع يا ${state.learnerName}!` : 'رائع جدًا!';
-      speakText(`${closingPraise} شرحك واضح ومنظم وحققت نسبة إتقان ${score} في المية.`);
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     }
 
     // =========================================================================
-    // 8. ذاكرة التعلم والتقرير
-// ... existing code ... -->
+    // 1. بيانات الشخصيات البشرية الواقعية والدروس
+    // =========================================================================
+    const PERSONAS = {
+      tarek: {
+        name: 'أ. طارق',
+        img: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?auto=format&fit=crop&w=1400&q=85',
+        fallback: 'https://placehold.co/1200x800/1B4965/FFFFFF?text=%D8%A3.+%D8%B7%D8%A7%D8%B1%D9%82',
+        intro: 'أهلاً بيك! أنا أستاذ طارق، وهكون معاك خطوة بخطوة كأني قاعد قدامك. قولي اسمك وإيه أكتر حاجة بتحبها عشان أضربلك بيها أمثلة؟'
+      },
+      salma: {
+        name: 'أ. سلمى',
+        img: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=1400&q=85',
+        fallback: 'https://placehold.co/1200x800/2C7A7B/FFFFFF?text=%D8%A3.+%D8%B3%D9%84%D9%85%D9%89',
+        intro: 'أهلاً بيك! أنا مس سلمى، مبسوطة إننا هنذاكر سوا النهاردة. عرفني باسمك وإيه أكتر مجال بتحبه عشان نبسط بيه كل الأفكار!'
+      }
+    };
+
+    const LESSONS_DATA = {
+      python: {
+        title: 'برمجة بايثون: الفرق بين التعيين (=) والمقارنة (==)',
+        diagQ: 'لو عاوزين نخزن عدد النقاط 10 جوه متغير اسمه score في بايثون، نكتبها إزاي؟',
+        diagOptions: [
+          { text: 'score = 10', correct: true },
+          { text: 'score == 10', correct: false },
+          { text: '10 == score', correct: false },
+          { text: 'لسه مش متأكد', correct: false }
+        ],
+        styles: [
+          {
+            name: 'أسلوب 1: القاعدة البرمجية المباشرة',
+            html: 'في بايثون: علامة <b>(=)</b> الواحدة معناها <b>تخزين قيمة</b> جوه صندوق (متغير)، أما علامة <b>(==)</b> المزدوجة فمعناها <b>سؤال ومقارنة</b>: هل الطرفين متساويين؟'
+          },
+          {
+            name: 'أسلوب 2: تشبيه من اهتمامك (بديل عند الخطأ)',
+            html: 'تخيل في <b>{interest}</b>: لما تحط النتيجة في لوحة التسجيل ده تعيين <b>(=)</b>. لكن لما الحكم يسأل: هل النتيجة وصلت 100؟ ده فحص شرطي <b>(==)</b> بيرد بـ True أو False!'
+          }
+        ],
+        hasCode: true,
+        starterCode: 'score = 100\nif score == 100:\n    print("تم اجتياز المرحلة!")',
+        question: 'ما ناتج تنفيذ الكود الموضح في المحرر أعلاه؟ وماذا يحدث لو استبدلنا == بـ = داخل سطر if؟',
+        options: [
+          { id: 'a', text: 'يطبع "تم اجتياز المرحلة!"، ولو كتبنا = يعطي خطأ SyntaxError لأن if تتطلب مقارنة', correct: true },
+          { id: 'b', text: 'يعطي خطأ في الحالتين لأن == لا تُستخدم مع الأرقام', correct: false, misconception: 'الخلط بين التعيين (=) والمقارنة (==)' },
+          { id: 'c', text: 'يطبع False في الحالتين بدون أي خطأ', correct: false, misconception: 'عدم التمييز بين جملة الشرط والتعيين' }
+        ],
+        hint: 'تذكر: جملة if بتسأل سؤالًا منطقيًا، ولا تقبل وضع قيمة جديدة بعلامة يساوي واحدة.',
+        followUpQ: 'تدريب تثبيت: أي سطر بايثون صحيح للتحقق مما إذا كان level يساوي 5؟',
+        followUpOptions: [
+          { id: 'f1', text: 'if level == 5:', correct: true },
+          { id: 'f2', text: 'if level = 5:', correct: false }
+        ],
+        edgeQ: 'تحدي الحالات الحدّية: لو كتبنا score = "100" (كنص بين علامتي تنصيص) ثم اختبرنا if score == 100:، ماذا سيكون الناتج؟',
+        edgeOptions: [
+          { id: 'e1', text: 'False — لأن النص "100" يختلف في النوع عن الرقم 100', correct: true },
+          { id: 'e2', text: 'True — لأن بايثون يساوي النص بالرقم تلقائيًا', correct: false }
+        ],
+        sampleTeachBack: 'الفرق إن يساوي الواحدة (=) بتخزن قيمة جوه المتغير، أما يساوي المزدوجة (==) بتقارن هل القيمتين متساويتين وترجع صح أو غلط. مثال: x = 5 تخزين، و if x == 5 مقارنة.'
+      },
+      algebra: {
+        title: 'الجبر: حل المعادلات الخطية بمفهوم الميزان',
+        diagQ: 'لو عندنا معادلة 4س + 6 = 18، إيه أول خطوة عشان نخلي 4س لوحدها في طرف؟',
+        diagOptions: [
+          { text: 'نطرح 6 من الطرفين', correct: true },
+          { text: 'نجمع 6 على 18 فتبقى 24', correct: false },
+          { text: 'نقسم 18 على 6 فورًا', correct: false },
+          { text: 'مش متأكد', correct: false }
+        ],
+        styles: [
+          {
+            name: 'أسلوب 1: القاعدة الجبرية',
+            html: 'المعادلة طرفان متساويان. لنقل أي حد للطرف الآخر نستخدم <b>العملية العكسية</b>: الجمع يُلغى بالطرح، والضرب يُلغى بالقسمة.'
+          },
+          {
+            name: 'أسلوب 2: تشبيه كفتي الميزان (بديل عند الخطأ)',
+            html: 'تخيل ميزان في <b>{interest}</b>: الكفة اليمين فيها 4 صناديق + 6 كجم، والشمال 18 كجم. عشان الميزان يفضل متزن، لازم <b>نشيل (نطرح) 6 كجم من الكفتين</b> مش نجمعهم!'
+          }
+        ],
+        hasCode: false,
+        question: 'أوجد قيمة س في المعادلة: 3س - 4 = 11',
+        options: [
+          { id: 'a', text: 'س = 5 (نضيف 4 للطرفين فيصبح 3س = 15 ثم نقسم على 3)', correct: true },
+          { id: 'b', text: 'س = 2.33 (نطرح 4 من 11 فيصبح 7 ثم نقسم على 3)', correct: false, misconception: 'استخدام نفس الإشارة بدل العملية العكسية' },
+          { id: 'c', text: 'س = 15 (ننسى القسمة على معامل س)', correct: false, misconception: 'التوقف قبل عزل المتغير بالكامل' }
+        ],
+        hint: 'العدد -4 مطروح من 3س؛ ما العملية العكسية للطرح؟',
+        followUpQ: 'تدريب تثبيت: أوجد قيمة س في المعادلة 2س + 7 = 25',
+        followUpOptions: [
+          { id: 'f1', text: 'س = 9', correct: true },
+          { id: 'f2', text: 'س = 16', correct: false }
+        ],
+        edgeQ: 'تحدي الحالات الحدّية: ماذا يحدث في المعادلة 0 × س + 5 = 5؟ كم حلًا تحققها؟',
+        edgeOptions: [
+          { id: 'e1', text: 'عدد لا نهائي من الحلول لأن 0 × س = 0 لأي قيمة لـ س', correct: true },
+          { id: 'e2', text: 'حل وحيد هو س = 5', correct: false }
+        ],
+        sampleTeachBack: 'المعادلة زي الميزان المتزن، لازم أي عملية نعملها في طرف نعمل زيها في الطرف التاني بعكس الإشارة. مثال: في 3س - 4 = 11 نجمع 4 على الطرفين فتبقى 3س = 15 ومنها س = 5.'
+      },
+      calculus: {
+        title: 'التفاضل: قاعدة القوة في الاشتقاق',
+        diagQ: 'ما مشتقة الدالة د(س) = س³ بالنسبة لـ س؟',
+        diagOptions: [
+          { text: '3س²', correct: true },
+          { text: '3س³', correct: false },
+          { text: 'س²', correct: false },
+          { text: 'غير متأكد', correct: false }
+        ],
+        styles: [
+          {
+            name: 'أسلوب 1: قاعدة القوة القياسية',
+            html: 'مشتقة أ·سⁿ هي <b>(أ × ن)·سⁿ⁻¹</b>: نضرب الأس في المعامل ونطرح 1 من الأس، ومشتقة أي عدد ثابت تساوي <b>صفر</b>.'
+          },
+          {
+            name: 'أسلوب 2: تفكيك كل حد مستقلًا (بديل عند الخطأ)',
+            html: 'في <b>{interest}</b> بنحسب معدل التغير لحظة بلحظة. فكّك الدالة: نزل الأس واضربه قدام، نقص الأس 1، والرقم الثابت لوحده مشتقته 0 دائمًا!'
+          }
+        ],
+        hasCode: false,
+        question: 'أوجد المشتقة الأولى صَ للدالة: ص = 3س⁴ - 2س² + 7',
+        options: [
+          { id: 'a', text: 'صَ = 12س³ - 4س', correct: true },
+          { id: 'b', text: 'صَ = 12س³ - 2س + 7', correct: false, misconception: 'نسيان ضرب الأس في المعامل وبقاء الثابت 7' },
+          { id: 'c', text: 'صَ = 12س⁴ - 4س²', correct: false, misconception: 'نسيان طرح 1 من الأس بعد الضرب' }
+        ],
+        hint: 'تأكد من 3 أمور: ضربت الأس في المعامل، طرحت 1 من الأس، وحذفت العدد الثابت (7).',
+        followUpQ: 'تدريب تثبيت: ما مشتقة الدالة ص = 2س⁵ - 3س² + 9؟',
+        followUpOptions: [
+          { id: 'f1', text: '10س⁴ - 6س', correct: true },
+          { id: 'f2', text: '10س⁴ - 6س + 9', correct: false }
+        ],
+        edgeQ: 'تحدي الحالات الحدّية: ما مشتقة الدالة الثابتة ص = 5π (حيث π ثابت)؟',
+        edgeOptions: [
+          { id: 'e1', text: 'صفر — لأن π عدد ثابت لا يتغير بتغير س', correct: true },
+          { id: 'e2', text: '5 — لأن مشتقة π تساوي 1', correct: false }
+        ],
+        sampleTeachBack: 'في قاعدة القوة بننزل الأس نضربه في المعامل وننقص من الأس واحد، ومشتقة أي رقم ثابت بصفر. مثال: مشتقة 3س⁴ + 7 هي 12س³.'
+      },
+      pdf: {
+        title: 'شرح تفاعلي من ملف PDF المرفوع',
+        diagQ: 'من خلال الفقرة المرفوعة: متى نحتاج لتدريب النموذج على بيانات تحتوي على المدخلات والمخرجات الصحيحة معًا؟',
+        diagOptions: [
+          { text: 'في التعلم الخاضع للإشراف (Supervised Learning)', correct: true },
+          { text: 'عند عدم وجود أي بيانات سابقة', correct: false },
+          { text: 'في التجميع العشوائي فقط', correct: false },
+          { text: 'غير متأكد من النص', correct: false }
+        ],
+        styles: [
+          {
+            name: 'أسلوب 1: الشرح المقيّد بنص الملف',
+            html: 'حسب النص المرفوع: يعتمد <b>التعلم الخاضع للإشراف</b> على أمثلة محلولة مسبقًا (مدخلات + إجابات صحيحة) ليتعلم النظام النمط ويطبقه على بيانات جديدة.'
+          },
+          {
+            name: 'أسلوب 2: ربط فقرة الملف بمثال من اهتمامك',
+            html: 'لو ربطنا فقرة الـ PDF بـ <b>{interest}</b>: كأنك بتدرب النظام بـ 1000 مثال محلول مسبقًا عشان يقدر يتوقع النتيجة الصح في المرة الجاية!'
+          }
+        ],
+        hasCode: false,
+        question: 'بناءً على ملف الـ PDF: أي مما يلي يُعد مثالًا صحيحًا للتعلم الخاضع للإشراف؟',
+        options: [
+          { id: 'a', text: 'تصنيف الرسائل إلى مزعجة أو غير مزعجة باستخدام أمثلة سابقة موسومة', correct: true },
+          { id: 'b', text: 'تشغيل برنامج بدون أي بيانات تدريبية نهائيًا', correct: false, misconception: 'إغفال شرط وجود بيانات موسومة في نص الملف' },
+          { id: 'c', text: 'حذف الإجابات الصحيحة من قاعدة التدريب', correct: false, misconception: 'عكس مفهوم الإشراف المذكور في النص' }
+        ],
+        hint: 'ارجع لسطر الملف: يعتمد على بيانات موسومة تحتوي على المدخلات والمخرجات معًا.',
+        followUpQ: 'سؤال متابعة على نفس الفقرة: ما الشرط الأساسي لبيانات التعلم الخاضع للإشراف؟',
+        followUpOptions: [
+          { id: 'f1', text: 'أن تكون موسومة (تحتوي المدخل والمخرج الصحيح)', correct: true },
+          { id: 'f2', text: 'أن تكون بدون أي مخرجات معروفة', correct: false }
+        ],
+        edgeQ: 'تحدي الفهم الدقيق: لو سألك طالب عن موضوع غير موجود أصلًا في ملف الـ PDF المرفوع، كيف يتصرف Wolf Learn؟',
+        edgeOptions: [
+          { id: 'e1', text: 'ينبّه المتعلم بوضوح أن المعلومة غير موجودة في الملف المرفوع لتجنب الهلوسة', correct: true },
+          { id: 'e2', text: 'يخترع إجابة وينسبها للملف', correct: false }
+        ],
+        sampleTeachBack: 'حسب ملف الـ PDF، التعلم الخاضع للإشراف معناه ندرّب النموذج على أمثلة فيها السؤال والإجابة الصح مع بعض عشان يتعلم التوقع. مثال: تصنيف الإيميلات المزعجة.'
+      }
+    };
+
+    // =========================================================================
+    // 2. حالة الجلسة والتخطيط الديناميكي (ملء الشاشة <-> على الجنب)
+    // =========================================================================
+    const state = {
+      persona: 'tarek',
+      mode: 'direct',
+      track: 'python',
+      step: 1,
+      isSideDocked: false,
+      learnerName: '',
+      interest: 'الألعاب الإلكترونية',
+      comfort: 'مرتاح ومتحمس',
+      styleIndex: 0,
+      selectedOptionId: null,
+      selectedEdgeId: null,
+      confidence: 'sure',
+      inFollowUp: false,
+      voiceEnabled: true,
+      lastSpokenText: PERSONAS.tarek.intro,
+      masteryScore: 20,
+      calibrationNote: 'قيد القياس',
+      memoryItems: []
+    };
+
+    // التحكم في التخطيط: ملء الشاشة الكامل vs وقوف المدرس على الجنب وقت المسائل
+    function setLayoutDocked(docked) {
+      state.isSideDocked = docked;
+      const teacherCard = document.getElementById('teacher-stage-card');
+      const wsPanel = document.getElementById('workspace-exercises-panel');
+      const fsDock = document.getElementById('fullscreen-interactive-dock');
+      const statusPill = document.getElementById('layout-status-pill');
+      const toggleLabel = document.getElementById('layout-toggle-label');
+
+      if (docked) {
+        // المدرس يقف على الجنب الأيمن (4 أعمدة) وتظهر المسائل والسبورة (8 أعمدة)
+        teacherCard.classList.remove('w-full', 'min-h-[calc(100vh-135px)]');
+        teacherCard.classList.add('w-full', 'lg:w-4/12', 'min-h-[380px]', 'lg:min-h-[calc(100vh-145px)]');
+        fsDock.classList.add('hidden');
+        wsPanel.classList.remove('hidden');
+        wsPanel.classList.add('flex');
+        statusPill.textContent = 'المدرس على الجنب (وضع المسائل)';
+        toggleLabel.textContent = 'رجّعه ملء الشاشة';
+      } else {
+        // المدرس يأخذ الشاشة كلها (100%)
+        teacherCard.classList.remove('lg:w-4/12', 'min-h-[380px]', 'lg:min-h-[calc(100vh-145px)]');
+        teacherCard.classList.add('w-full', 'min-h-[calc(100vh-135px)]');
+        fsDock.classList.remove('hidden');
+        wsPanel.classList.add('hidden');
+        wsPanel.classList.remove('flex');
+        statusPill.textContent = 'وضع الحوار الكامل (ملء الشاشة)';
+        toggleLabel.textContent = 'ضعه على الجنب';
+      }
+    }
+
+    function toggleLayoutMode() {
+      if (!state.isSideDocked && state.step < 4) {
+        goToStep4Exercises();
+      } else {
+        setLayoutDocked(!state.isSideDocked);
+      }
+    }
+
+    // =========================================================================
+    // 3. إدارة الصوت وحركة المدرس
+    // =========================================================================
+    function speakText(text) {
+      state.lastSpokenText = text;
+      document.getElementById('tutor-live-caption').textContent = text;
+      const body = document.body;
+      const indicator = document.getElementById('speaking-text-indicator');
+
+      body.classList.add('is-speaking');
+      indicator.classList.remove('hidden');
+
+      if ('speechSynthesis' in window && state.voiceEnabled) {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ar-SA';
+        utter.rate = 1.02;
+        utter.pitch = state.persona === 'salma' ? 1.12 : 0.96;
+
+        utter.onend = () => {
+          body.classList.remove('is-speaking');
+          indicator.classList.add('hidden');
+        };
+        utter.onerror = () => {
+          body.classList.remove('is-speaking');
+          indicator.classList.add('hidden');
+        };
+        window.speechSynthesis.speak(utter);
+      } else {
+        setTimeout(() => {
+          body.classList.remove('is-speaking');
+          indicator.classList.add('hidden');
+        }, Math.min(4000, Math.max(1800, text.length * 42)));
+      }
+    }
+
+    function replayTutorSpeech() {
+      speakText(state.lastSpokenText);
+    }
+
+    function toggleVoice() {
+      state.voiceEnabled = !state.voiceEnabled;
+      document.getElementById('voice-icon').textContent = state.voiceEnabled ? '🔊' : '🔇';
+      if (!state.voiceEnabled && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+        document.body.classList.remove('is-speaking');
+        document.getElementById('speaking-text-indicator').classList.add('hidden');
+      }
+    }
+
+    function setPersona(key) {
+      state.persona = key;
+      const p = PERSONAS[key];
+      const img = document.getElementById('human-teacher-img');
+      img.onerror = function () {
+        this.onerror = null;
+        this.src = p.fallback;
+      };
+      img.src = p.img;
+      document.getElementById('teacher-badge-name').textContent = `${p.name} — جلسة مباشرة`;
+
+      const btnT = document.getElementById('btn-persona-tarek');
+      const btnS = document.getElementById('btn-persona-salma');
+      if (key === 'tarek') {
+        btnT.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition bg-teal text-white shadow';
+        btnS.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+      } else {
+        btnS.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition bg-teal text-white shadow';
+        btnT.className = 'px-2.5 py-1 rounded-lg text-xs font-bold transition text-slate-300 hover:text-white';
+      }
+
+      if (state.step === 1) {
+        speakText(p.intro);
+      }
+    }
+
+    // =========================================================================
+    // 4. التبديل بين الوضع المباشر ووضع الـ PDF ورفع الملفات
+    // =========================================================================
+    function switchMode(mode) {
+      state.mode = mode;
+      const directBtn = document.getElementById('mode-direct-btn');
+      const pdfBtn = document.getElementById('mode-pdf-btn');
+      const trackSel = document.getElementById('track-selector');
+      const pdfLabel = document.getElementById('pdf-upload-label');
+      const fsPdfBox = document.getElementById('fs-pdf-box');
+
+      if (mode === 'pdf') {
+        state.track = 'pdf';
+        pdfBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-navy text-white border border-sky-400/30';
+        directBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700';
+        trackSel.classList.add('hidden');
+        pdfLabel.classList.remove('hidden');
+        fsPdfBox.classList.remove('hidden');
+        speakText('ممتاز! ارفع ملف الـ PDF بتاعك أو استخدم المحاضرة الجاهزة، وهشرحهولك خطوة بخطوة وندخل نحل عليه أسئلة.');
+      } else {
+        state.track = trackSel.value;
+        directBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-navy text-white border border-sky-400/30';
+        pdfBtn.className = 'px-3 py-1 rounded-lg text-xs font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700';
+        trackSel.classList.remove('hidden');
+        pdfLabel.classList.add('hidden');
+        fsPdfBox.classList.add('hidden');
+      }
+      resetFullSession();
+    }
+
+    function selectTrack(trackKey) {
+      state.track = trackKey;
+      resetFullSession();
+    }
+
+    function loadSamplePdf() {
+      document.getElementById('pdf-filename-label').textContent = 'مقدمة في تعلم الآلة.pdf';
+      document.getElementById('pdf-snippet-preview').textContent =
+        'يعتمد التعلم الخاضع للإشراف (Supervised Learning) على بيانات موسومة تحتوي على المدخلات والمخرجات الصحيحة معًا، مثل تصنيف البريد الإلكتروني أو التنبؤ بالأسعار.';
+    }
+
+    async function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      document.getElementById('pdf-filename-label').textContent = file.name;
+      const previewEl = document.getElementById('pdf-snippet-preview');
+      previewEl.textContent = 'جاري استخراج النص من الملف...';
+
+      try {
+        if (file.type === 'application/pdf' && window.pdfjsLib) {
+          const buffer = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+          const page = await pdf.getPage(1);
+          const content = await page.getTextContent();
+          const text = content.items.map(i => i.str).join(' ').trim();
+          previewEl.textContent = text ? text.slice(0, 260) + '...' : 'تم تحميل الملف بنجاح وجاهز للشرح.';
+        } else {
+          const text = await file.text();
+          previewEl.textContent = text.slice(0, 260) + '...';
+        }
+        speakText(`استلمت ملف ${file.name}. يلا نبدأ رحلة الفهم والتدريب عليه!`);
+      } catch (e) {
+        previewEl.textContent = 'تم تجهيز الملف للشرح التفاعلي.';
+      }
+    }
+
+    // =========================================================================
+    // 5. التنقل بين المراحل الست (ملء الشاشة <-> على الجنب وقت المسائل)
+    // =========================================================================
+    function updateStepPills(activeStep) {
+      state.step = activeStep;
+      for (let i = 1; i <= 6; i++) {
+        const pill = document.getElementById(`step-pill-${i}`);
+        if (!pill) continue;
+        if (i === activeStep) {
+          pill.className = 'px-2 py-0.5 rounded-md font-bold bg-teal text-white';
+        } else if (i < activeStep) {
+          pill.className = 'px-2 py-0.5 rounded-md font-semibold bg-emerald-900/70 text-emerald-300';
+        } else {
+          pill.className = 'px-2 py-0.5 rounded-md font-semibold bg-slate-800 text-slate-400';
+        }
+      }
+    }
+
+    function showFullscreenStep(stepId) {
+      ['fs-step-1', 'fs-step-2', 'fs-step-3', 'fs-step-6'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+      if (stepId) {
+        document.getElementById(stepId).classList.remove('hidden');
+      }
+    }
+
+    function selectComfort(val, btn) {
+      state.comfort = val;
+      document.querySelectorAll('.comfort-pill').forEach(el => {
+        el.className = 'comfort-pill py-2 px-2 rounded-xl border border-white/15 bg-slate-800/80 text-slate-300 text-xs font-bold transition';
+      });
+      btn.className = 'comfort-pill py-2 px-2 rounded-xl border-2 border-teal bg-teal/25 text-white text-xs font-bold transition';
+    }
+
+    // الخطوة 2: التشخيص في وضع ملء الشاشة
+    function goToStep2Diagnostic() {
+      const nameVal = document.getElementById('learner-name-input').value.trim();
+      state.learnerName = nameVal;
+      state.interest = document.getElementById('learner-interest-select').value;
+
+      updateStepPills(2);
+      setLayoutDocked(false);
+      showFullscreenStep('fs-step-2');
+
+      const lesson = LESSONS_DATA[state.track];
+      document.getElementById('diag-question-text').textContent = lesson.diagQ;
+      const box = document.getElementById('diag-options-box');
+      box.innerHTML = '';
+
+      lesson.diagOptions.forEach(opt => {
+        const b = document.createElement('button');
+        b.className = 'text-right p-3 rounded-xl bg-slate-800 hover:bg-teal/30 border border-white/15 hover:border-teal text-xs sm:text-sm font-bold text-white transition';
+        b.textContent = opt.text;
+        b.onclick = () => completeDiagnostic(opt.correct);
+        box.appendChild(b);
+      });
+
+      const welcomeGreeting = state.learnerName ? `أهلاً بيك يا ${state.learnerName}!` : 'أهلاً بيك!';
+      const msg = `${welcomeGreeting} قبل ما نبدأ، جاوبني على السؤال السريع ده من غير أي درجات عشان أعرف أنسب طريقة أشرحلك بيها.`;
+      speakText(msg);
+    }
+
+    function completeDiagnostic(isCorrect) {
+      state.styleIndex = isCorrect ? 0 : 1;
+      goToStep3Explanation();
+    }
+
+    // الخطوة 3: الشرح التفاعلي في وضع ملء الشاشة
+    function goToStep3Explanation() {
+      updateStepPills(3);
+      setLayoutDocked(false);
+      showFullscreenStep('fs-step-3');
+      renderFullscreenExplanation();
+    }
+
+    function renderFullscreenExplanation() {
+      const lesson = LESSONS_DATA[state.track];
+      const st = lesson.styles[state.styleIndex];
+      const html = st.html.replace('{interest}', state.interest);
+      document.getElementById('teacher-style-tag').textContent = st.name;
+      document.getElementById('fs-explanation-card').innerHTML = html;
+
+      const plainText = html.replace(/<[^>]*>/g, '');
+      speakText(`${plainText} ... دلوقتي لو جاهز، نروح للمسائل وهقفلك على الجنب عشان تركز في السبورة.`);
+    }
+
+    function switchExplanationStylePreview() {
+      const lesson = LESSONS_DATA[state.track];
+      state.styleIndex = (state.styleIndex + 1) % lesson.styles.length;
+      renderFullscreenExplanation();
+    }
+
+    // الخطوة 4: الانتقال للمسائل -> المدرس يقف على الجنب وتظهر السبورة والمسألة
+    function goToStep4Exercises() {
+      updateStepPills(4);
+      setLayoutDocked(true); // <--- هنا المدرس ينتقل تلقائيًا إلى الجنب!
+
+      document.getElementById('ws-step-4-box').classList.remove('hidden');
+      document.getElementById('ws-step-5-box').classList.add('hidden');
+      document.getElementById('ws-feedback-box').classList.add('hidden');
+      document.getElementById('ws-submit-btn').classList.remove('hidden');
+      document.getElementById('ws-to-edge-btn').classList.add('hidden');
+
+      state.inFollowUp = false;
+      state.selectedOptionId = null;
+
+      const lesson = LESSONS_DATA[state.track];
+      const st = lesson.styles[state.styleIndex];
+
+      document.getElementById('ws-title').textContent = lesson.title;
+      document.getElementById('ws-board-style-label').textContent = st.name;
+      document.getElementById('ws-board-content').innerHTML = st.html.replace('{interest}', state.interest);
+      document.getElementById('ws-question-text').textContent = lesson.question;
+
+      const codeBox = document.getElementById('ws-code-box');
+      if (lesson.hasCode) {
+        codeBox.classList.remove('hidden');
+        document.getElementById('ws-python-editor').value = lesson.starterCode;
+        document.getElementById('ws-code-output').classList.add('hidden');
+      } else {
+        codeBox.classList.add('hidden');
+      }
+
+      renderWorkspaceOptions(lesson.options);
+      speakText('أنا وقفتلك على الجنب هنا عشان السبورة والمسألة يبقوا قدامك بوضوح. حدد درجة ثقتك واختار إجابتك.');
+    }
+
+    function renderWorkspaceOptions(optionsList) {
+      const container = document.getElementById('ws-options-container');
+      container.innerHTML = '';
+      optionsList.forEach(opt => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ws-opt-btn w-full text-right p-3 rounded-xl border border-white/15 bg-slate-900/9
